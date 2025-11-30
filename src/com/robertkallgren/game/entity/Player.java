@@ -17,6 +17,7 @@ public class Player extends Mob {
 	public Tile tile = Tile.tiles[currentTile];
 	private int currentWeapon = 0;
 	public int frags = 0;
+	private boolean immortal;
 
 	public Player(Level level, InputHandler input) {
 		super(level, "Player", level.xSpawn, level.ySpawn, Color.get(-1, 000, 145, 543));
@@ -82,6 +83,7 @@ public class Player extends Mob {
 	}
 
 	public void hurt(int hp, int direction, int knockback) {
+		if (immortal) return;
 		super.hurt(hp, direction, knockback);
 		if (health > 0) Sound.hurt.play();
 	}
@@ -215,6 +217,14 @@ public class Player extends Mob {
 				screen.render(xOffset + 6, yOffset + 8, tile, Color.get(-1, -1, 420, 530), 0x00, 1);
 			}
 		}
+	}
+
+	public void toggleImmortal() {
+		immortal = !immortal;
+	}
+
+	public boolean isImmortal() {
+		return immortal;
 	}
 
 }

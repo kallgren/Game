@@ -25,6 +25,8 @@ public class Sound {
 	public static final Sound mobdeath = new Sound("/Sound/mobdeath.wav");
 	public static final Sound frienddeath = new Sound("/Sound/frienddeath.wav");
 	public static final Sound wallhit = new Sound("/Sound/wallhit.wav");
+	public static final Sound scary = new Sound("/Sound/scary.wav");
+	public static final Sound scary2 = new Sound("/Sound/scary2.wav");
 
 	private AudioClip sound;
 

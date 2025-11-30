@@ -1,5 +1,6 @@
 package com.robertkallgren.game.level;
 
+import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
@@ -18,6 +19,8 @@ import com.robertkallgren.game.level.tile.Tile;
 
 public class Level {
 
+	private static final int ENEMY_SPAWN_COLOR = 0xFFFF00FF;
+
 	public final int width, height, xSpawn, ySpawn;
 	private BufferedImage image;
 	private byte[] tiles;
@@ -25,6 +28,7 @@ public class Level {
 	public boolean sandbox;
 	public List<Entity> entities = new ArrayList<Entity>();
 	public List<Entity>[] entitiesInTiles;
+	private final List<Point> enemySpawns = new ArrayList<Point>();
 
 	@SuppressWarnings("unchecked")
 	public Level(BufferedImage image, int xSpawn, int ySpawn) {
@@ -63,8 +67,14 @@ public class Level {
 		int[] tileColors = image.getRGB(0, 0, width, height, null, 0, width);
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
+				int tileColor = tileColors[x + y * width];
+				if (tileColor == ENEMY_SPAWN_COLOR) {
+					enemySpawns.add(new Point(x << 3, y << 3));
+					setTile(x, y, Tile.grass, 0);
+					continue;
+				}
 				tileCheck: for (Tile t : Tile.tiles) {
-					if (t != null && t.levelColor == tileColors[x + y * width]) {
+					if (t != null && t.levelColor == tileColor) {
 						if (t == Tile.grass) {
 							if (new Random().nextInt(30) == 0) {
 								if (new Random().nextInt(5) == 0)
@@ -207,6 +217,10 @@ public class Level {
 	public void setData(int x, int y, int val) {
 		if (x < 0 || y < 0 || x >= width || y >= height) return;
 		data[x + y * width] = (byte) val;
+	}
+
+	public List<Point> getEnemySpawns() {
+		return Collections.unmodifiableList(enemySpawns);
 	}
 
 	public void add(Entity entity) {
