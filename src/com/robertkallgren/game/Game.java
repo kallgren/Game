@@ -4,6 +4,9 @@ import java.awt.BorderLayout;
 import java.awt.Canvas;
 import java.awt.Dimension;
 import java.awt.Graphics;
+import java.awt.GraphicsDevice;
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
 import java.awt.image.BufferStrategy;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -13,6 +16,8 @@ import javax.imageio.ImageIO;
 import javax.swing.JFrame;
 
 import com.robertkallgren.game.entity.Player;
+import com.robertkallgren.game.entity.boss.Dragon;
+import com.robertkallgren.game.entity.bot.Enemy;
 import com.robertkallgren.game.gfx.Screen;
 import com.robertkallgren.game.gfx.SpriteSheet;
 import com.robertkallgren.game.gfx.hud.Hud;
@@ -23,6 +28,7 @@ import com.robertkallgren.game.gfx.menu.MainMenu;
 import com.robertkallgren.game.gfx.menu.Menu;
 import com.robertkallgren.game.gfx.menu.PauseMenu;
 import com.robertkallgren.game.level.Level;
+import com.robertkallgren.game.sound.BitbeatMusic;
 import com.robertkallgren.game.sound.Sound;
 
 public class Game extends Canvas implements Runnable {
@@ -31,12 +37,20 @@ public class Game extends Canvas implements Runnable {
 	public static final int WIDTH = 320;
 	public static final int HEIGHT = WIDTH / 16 * 9;
 	public static final int SCALE = 3;
+	private static final int BOSS_LEVEL_INDEX = 1;
+	private static final int BOSS_TELEPORT_X = 32;
+	private static final int BOSS_TELEPORT_Y = 54;
 
 	private static JFrame frame;
 	public static String title = "Game";
 
 	public static boolean running = false, applet, mute;
 	public static int tickCount = 0;
+
+	private final GraphicsDevice graphicsDevice = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
+	private final boolean fullscreenSupported = graphicsDevice.isFullScreenSupported();
+	private final Dimension windowedSize = new Dimension(WIDTH * SCALE, HEIGHT * SCALE);
+	private boolean fullscreen;
 
 	private BufferedImage image = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
 	private int[] pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
@@ -50,6 +64,19 @@ public class Game extends Canvas implements Runnable {
 	public static int levelIndex = 0;
 	public static Player player;
 	private InputHandler input = new InputHandler(this);
+	private final BitbeatMusic music = new BitbeatMusic();
+	private boolean musicEnabled = true;
+
+	public Game() {
+		setMinimumSize(windowedSize);
+		setMaximumSize(windowedSize);
+		setPreferredSize(windowedSize);
+	}
+
+	public void toggleMusic() {
+		musicEnabled = !musicEnabled;
+		music.setMuted(mute || !musicEnabled);
+	}
 
 	private void init() {
 		int index = 0;
@@ -72,6 +99,8 @@ public class Game extends Canvas implements Runnable {
 
 		startSandbox();
 		setMenu(new MainMenu());
+		music.start();
+		music.setMuted(!musicEnabled || mute);
 	}
 
 	public synchronized void start() {
@@ -81,6 +110,7 @@ public class Game extends Canvas implements Runnable {
 
 	public synchronized void stop() {
 		running = false;
+		music.stop();
 	}
 
 	public void setMenu(Menu menu) {
@@ -92,17 +122,21 @@ public class Game extends Canvas implements Runnable {
 	}
 
 	public void startNormal() {
-		levels = new Level[3];
+		levels = new Level[5];
 		try {
 			levels[0] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level0.png")), 252, 484);
-			levels[1] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level1.png")), 20, 20);
-			levels[2] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level2.png")), 300, 300);
+			levels[4] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level1.png")), 20, 20);
+			levels[2] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level3.png")), 88, 88);
+			levels[3] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level2.png")), 300, 300);
+			levels[1] = new Level(ImageIO.read(Game.class.getResourceAsStream("/Levels/level4.png")), 32, 56);
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
 		levelIndex = 0;
 		level = levels[levelIndex];
 		level.add(player = new Player(level, input));
+		spawnMarkedEnemies(level);
+		spawnBossIfNeeded(level);
 		hud = new NormalHud();
 	}
 
@@ -117,6 +151,8 @@ public class Game extends Canvas implements Runnable {
 			level.remove(player);
 			level = levels[++levelIndex];
 			level.add(player);
+			spawnMarkedEnemies(level);
+			spawnBossIfNeeded(level);
 		}
 	}
 
@@ -158,7 +194,7 @@ public class Game extends Canvas implements Runnable {
 
 			if (System.currentTimeMillis() - lastTimer >= 1000) {
 				lastTimer += 1000;
-				if (!applet) frame.setTitle(title + " - " + ticks + " Updates, " + frames + " FPS");
+			if (!applet && frame != null) frame.setTitle(title + " - " + ticks + " Updates, " + frames + " FPS");
 				frames = 0;
 				ticks = 0;
 			}
@@ -181,9 +217,25 @@ public class Game extends Canvas implements Runnable {
 				Sound.select.play();
 			}
 		}
-		if (input.mute.clicked) mute = !mute;
+		if (input.mute.clicked) {
+			mute = !mute;
+			music.setMuted(mute || !musicEnabled);
+		}
+		if (!applet && input.toggleFullscreen.clicked) {
+			toggleFullscreenMode();
+		}
 
 		input.tick();
+	}
+
+	public double getScaleX() {
+		if (getWidth() <= 0) return SCALE;
+		return (double) getWidth() / WIDTH;
+	}
+
+	public double getScaleY() {
+		if (getHeight() <= 0) return SCALE;
+		return (double) getHeight() / HEIGHT;
 	}
 
 	public void render() {
@@ -218,23 +270,71 @@ public class Game extends Canvas implements Runnable {
 		bs.show();
 	}
 
+	private void toggleFullscreenMode() {
+		setDisplayMode(!fullscreen);
+	}
+
+	private void setDisplayMode(boolean enableFullscreen) {
+		if (applet) return;
+		if (frame != null && fullscreen == enableFullscreen) return;
+
+		JFrame previous = frame;
+		if (previous != null) {
+			graphicsDevice.setFullScreenWindow(null);
+			previous.remove(this);
+			previous.dispose();
+			frame = null;
+		}
+
+		JFrame newFrame = new JFrame(title);
+		newFrame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+		newFrame.setLayout(new BorderLayout());
+		newFrame.add(this, BorderLayout.CENTER);
+		newFrame.setAlwaysOnTop(true);
+
+		if (enableFullscreen) {
+			newFrame.setUndecorated(true);
+		} else {
+			newFrame.setUndecorated(false);
+			newFrame.setResizable(false);
+		}
+
+		newFrame.pack();
+
+		if (enableFullscreen) {
+			newFrame.setVisible(true);
+			if (fullscreenSupported) {
+				graphicsDevice.setFullScreenWindow(newFrame);
+			} else {
+				newFrame.setExtendedState(JFrame.MAXIMIZED_BOTH);
+			}
+		} else {
+			newFrame.setLocationRelativeTo(null);
+			newFrame.setVisible(true);
+		}
+
+		frame = newFrame;
+		fullscreen = enableFullscreen;
+		requestFocus();
+	}
+
+	private static void spawnMarkedEnemies(Level activeLevel) {
+		for (Point spawn : activeLevel.getEnemySpawns()) {
+			activeLevel.add(new Enemy(activeLevel, "Enemy", spawn.x, spawn.y));
+		}
+	}
+
+	private static void spawnBossIfNeeded(Level activeLevel) {
+		if (levelIndex == BOSS_LEVEL_INDEX) {
+			int centerX = (activeLevel.width / 2) << 3;
+			int centerY = (activeLevel.height / 2) << 3;
+			activeLevel.add(new Dragon(activeLevel, centerX, centerY, BOSS_TELEPORT_X, BOSS_TELEPORT_Y));
+		}
+	}
+
 	public static void main(String[] args) {
 		Game game = new Game();
-		Dimension size = new Dimension(WIDTH * SCALE, HEIGHT * SCALE);
-		game.setMinimumSize(size);
-		game.setMaximumSize(size);
-		game.setPreferredSize(size);
-
-		frame = new JFrame(title);
-		frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		frame.setLayout(new BorderLayout());
-		frame.add(game, BorderLayout.CENTER);
-		frame.pack();
-		frame.setResizable(false);
-		frame.setLocationRelativeTo(null);
-		frame.setVisible(true);
-		frame.setAlwaysOnTop(true);
-
+		game.setDisplayMode(false);
 		game.start();
 	}
 

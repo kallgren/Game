@@ -65,6 +65,9 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 	public Key addEnemy = new Key();
 	public Key addFriend = new Key();
 	public Key mute = new Key();
+	public Key toggleImmortal = new Key();
+	public Key toggleMusic = new Key();
+	public Key toggleFullscreen = new Key();
 
 	public void tick() {
 		for (int i = 0; i < keys.size(); i++) {
@@ -72,6 +75,8 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 		}
 
 		if (addTile.down) Game.level.setTile(getTileX(), getTileY(), Game.player.tile, 0);
+		if (toggleImmortal.clicked && Game.player != null) Game.player.toggleImmortal();
+		if (toggleMusic.clicked) game.toggleMusic();
 	}
 
 	public void render(Screen screen, int xOffset, int yOffset) {
@@ -99,8 +104,11 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 		if (keyCode == KeyEvent.VK_Q) prevWeap.toggle(pressed);
 		if (keyCode == KeyEvent.VK_E) nextWeap.toggle(pressed);
 		if (keyCode == KeyEvent.VK_M) mute.toggle(pressed);
+		if (keyCode == KeyEvent.VK_I) toggleImmortal.toggle(pressed);
+		if (keyCode == KeyEvent.VK_N) toggleMusic.toggle(pressed);
 		if (keyCode == KeyEvent.VK_SHIFT) sprint.toggle(pressed);
 		if (keyCode == KeyEvent.VK_ESCAPE) escape.toggle(pressed);
+		if (keyCode == KeyEvent.VK_F11) toggleFullscreen.toggle(pressed);
 		if (Game.level.sandbox) {
 			if (keyCode == KeyEvent.VK_Z) prevTile.toggle(pressed);
 			if (keyCode == KeyEvent.VK_C) nextTile.toggle(pressed);
@@ -115,20 +123,32 @@ public class InputHandler implements KeyListener, MouseListener, MouseMotionList
 		}
 	}
 
+	private double horizontalScale() {
+		double scale = game.getScaleX();
+		return scale <= 0 ? Game.SCALE : scale;
+	}
+
+	private double verticalScale() {
+		double scale = game.getScaleY();
+		return scale <= 0 ? Game.SCALE : scale;
+	}
+
 	public int getX() {
-		return x / Game.SCALE + Game.screen.xOffset;
+		return (int) (x / horizontalScale()) + Game.screen.xOffset;
 	}
 
 	public int getY() {
-		return y / Game.SCALE + Game.screen.yOffset;
+		return (int) (y / verticalScale()) + Game.screen.yOffset;
 	}
 
 	public int getTileX() {
-		return ((x - 3) / Game.SCALE + Game.screen.xOffset) >> 3;
+		int scaled = (int) ((x - 3) / horizontalScale()) + Game.screen.xOffset;
+		return scaled >> 3;
 	}
 
 	public int getTileY() {
-		return ((y - 6) / Game.SCALE + Game.screen.yOffset) >> 3;
+		int scaled = (int) ((y - 6) / verticalScale()) + Game.screen.yOffset;
+		return scaled >> 3;
 	}
 
 	public void mouseDragged(MouseEvent e) {
